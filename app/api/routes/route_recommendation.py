@@ -1,4 +1,4 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Query, HTTPException
 
 router = APIRouter(prefix="/transport", tags=["Route Recommendation"])
 
@@ -29,7 +29,21 @@ sample_routes = [
 
 
 @router.get("/recommend-route")
-def recommend_route(source: str, destination: str):
+def recommend_route(
+    source: str = Query(..., min_length=1), destination: str = Query(..., min_length=1)
+):
+    source = source.strip()
+    destination = destination.strip()
+
+    if not source or not destination:
+        raise HTTPException(
+            status_code=422, detail="Source and destination cannot be empty"
+        )
+
+    if source.lower() == destination.lower():
+        raise HTTPException(
+            status_code=422, detail="Source and destination must be different"
+        )
 
     recommendations = [
         route
@@ -39,11 +53,7 @@ def recommend_route(source: str, destination: str):
     ]
 
     if not recommendations:
-        return {
-            "message": "No direct route found",
-            "source": source,
-            "destination": destination,
-        }
+        raise HTTPException(status_code=404, detail="No direct route found")
 
     best_route = min(
         recommendations, key=lambda route: route["estimated_duration_minutes"]
